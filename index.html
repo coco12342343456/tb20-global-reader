@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TB2\0 Global Blind-Ready Reader v4.1 (Indic & Vietnamese Fixed)</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #151921;
+    --accent: #00e676;
+    --accent-dim: rgba(0, 230, 118, 0.16);
+    --blue: #38bdf8;
+    --text: #f3f6fa;
+    --muted: #9aa4b2;
+    --border: #28303d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+    margin: 0;
+    padding: 1.25rem;
+    line-height: 1.6;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .container { max-width: 920px; width: 100%; margin: auto; }
+  
+  #drop-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 230, 118, 0.92);
+    color: #000;
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    font-weight: 900;
+    text-align: center;
+    padding: 2rem;
+  }
+  #drop-overlay.active { display: flex; }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.8rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .badge {
+    background: var(--accent);
+    color: #000;
+    font-weight: 900;
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 0.82rem;
+  }
+
+  .giant-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8rem;
+    margin: 1rem 0;
+  }
+  .giant-btn {
+    background: var(--panel);
+    color: var(--text);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 1.2rem 1rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+  }
+  .giant-btn:hover, .giant-btn:focus {
+    border-color: var(--accent);
+    outline: none;
+  }
+  .giant-btn.play-zone {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+  }
+  .giant-btn small {
+    font-size: 0.82rem;
+    font-weight: 500;
+    opacity: 0.85;
+  }
+
+  .sub-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+  }
+  button, select {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 0.5rem 0.85rem;
+    border-radius: 6px;
+    font-size: 0.92rem;
+    cursor: pointer;
+  }
+  button:hover, select:hover { border-color: var(--accent); }
+  input[type="file"] { display: none; }
+
+  .reader-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 6px solid var(--accent);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin-bottom: 0.8rem;
+  }
+  .pill {
+    padding: 2px 9px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+  .pill-role { background: var(--accent-dim); color: var(--accent); }
+  .pill-lang { background: rgba(56, 189, 248, 0.16); color: var(--blue); margin-left: 4px; }
+
+  #frame-display {
+    font-size: 1.75rem;
+    font-weight: 600;
+    min-height: 110px;
+    display: flex;
+    align-items: center;
+    letter-spacing: 0.3px;
+  }
+  .progress-wrap {
+    background: #07080a;
+    height: 10px;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 1rem;
+  }
+  #progress-bar {
+    background: var(--accent);
+    height: 100%;
+    width: 0%;
+    transition: width 0.15s;
+  }
+
+  .panel-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin-bottom: 0.8rem;
+  }
+  .panel-box h3 { margin: 0 0 0.5rem 0; color: var(--text); font-size: 1rem; }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0.4rem 1.2rem;
+  }
+  kbd {
+    background: #252b36;
+    color: var(--text);
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid #3d4657;
+    font-family: monospace;
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+
+<div id="drop-overlay">ปล่อยไฟล์นิยาย (.txt) ลงตรงนี้ได้เลย!<br>Drop your novel file anywhere!</div>
+
+<div class="container">
+  <header>
+    <div>
+      <span class="badge">TB2\0 ENGINE v4.1</span>
+      <strong style="margin-left: 8px; font-size: 1.15rem;">Global Auto-Language Blind Reader</strong>
+      <div style="font-size: 0.84rem; color: var(--muted);">Smooth 44-Char Phrase Grouping (Indic / Vietnamese / CJK / Latin Fixed)</div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <span id="file-label" style="font-size: 0.9rem; color: var(--accent);">ตัวอย่าง: ไทย-อินเดีย-เวียดนาม-จีน-อังกฤษ</span>
+      <button id="btn-lang" aria-label="Switch UI Language">🌐 TH / EN</button>
+    </div>
+  </header>
+
+  <div class="giant-actions">
+    <button class="giant-btn play-zone" id="btn-play" aria-label="Play or Pause">
+      <span id="txt-play">▶ เล่น / หยุด (กด Spacebar)</span>
+      <small id="sub-play">คลิกปุ่มนี้หรือกด Spacebar เพื่อฟัง</small>
+    </button>
+    <button class="giant-btn" id="btn-open" aria-label="Open Novel File">
+      <span id="txt-open">📂 เปิดไฟล์นิยาย (.txt)</span>
+      <small id="sub-open">กด Ctrl+O หรือลากไฟล์วางเต็มจอ</small>
+    </button>
+    <input type="file" id="file-input" accept=".txt,text/plain">
+  </div>
+
+  <div class="sub-controls">
+    <button id="btn-prev">⏮ ย้อนเฟรม (←)</button>
+    <button id="btn-next">⏭ ข้ามเฟรม (→)</button>
+    <button id="btn-paste">📋 วางข้อความ (Ctrl+V)</button>
+    
+    <select id="default-lang-select" title="ภาษาหลักของไฟล์ (Fallback สำหรับอักษรละติน)">
+      <option value="AUTO">🌐 ตรวจจับภาษาอัตโนมัติ (Auto-Detect)</option>
+      <option value="en-US">🇬🇧 ภาษาหลัก: อังกฤษ (English)</option>
+      <option value="th-TH">🇹🇭 ภาษาหลัก: ไทย (Thai)</option>
+      <option value="hi-IN">🇮🇳 ภาษาหลัก: ฮินดี (Hindi)</option>
+      <option value="vi-VN">🇻🇳 ภาษาหลัก: เวียดนาม (Vietnamese)</option>
+      <option value="zh-CN">🇨🇳 ภาษาหลัก: จีน (Chinese)</option>
+      <option value="ja-JP">🇯🇵 ภาษาหลัก: ญี่ปุ่น (Japanese)</option>
+      <option value="ko-KR">🇰🇷 ภาษาหลัก: เกาหลี (Korean)</option>
+      <option value="fr-FR">🇫🇷 ภาษาหลัก: ฝรั่งเศส (French)</option>
+      <option value="es-ES">🇪🇸 ภาษาหลัก: สเปน (Spanish)</option>
+      <option value="de-DE">🇩🇪 ภาษาหลัก: เยอรมัน (German)</option>
+      <option value="id-ID">🇮🇩 ภาษาหลัก: อินโดนีเซีย (Indonesian)</option>
+      <option value="ru-RU">🇷🇺 ภาษาหลัก: รัสเซีย (Russian)</option>
+    </select>
+
+    <select id="preset-select" aria-label="Writer Style">
+      <option value="STANDARD">โหมด: นิยายทั่วไป (“...” / 「...」 / - )</option>
+      <option value="CHAT">โหมด: นิยายแชท (ชื่อ : ข้อความ)</option>
+      <option value="SYSTEM">โหมด: แฟนตาซี / ระบบ ([System])</option>
+    </select>
+  </div>
+
+  <div class="reader-card" id="swipe-zone" role="region" aria-live="polite">
+    <div class="meta-row">
+      <div>
+        <span class="pill pill-role" id="role-badge">พร้อมใช้งาน</span>
+        <span class="pill pill-lang" id="lang-badge">TH</span>
+        <span id="frame-counter" style="margin-left: 6px;">เฟรม 0 / 0</span>
+      </div>
+      <div id="speed-display">ความเร็ว: 1.0x | คั่นหน้าอัตโนมัติ</div>
+    </div>
+    <div id="frame-display">กำลังโหลดระบบ...</div>
+    <div class="progress-wrap"><div id="progress-bar"></div></div>
+  </div>
+
+  <div class="panel-box">
+    <h3>แพ็กเสียงทั้งหมดที่ตรวจพบในเครื่องคุณ (All Detected OS Voices)</h3>
+    <div id="voice-status" style="font-size: 0.88rem; color: var(--text);">กำลังตรวจสอบเสียงในเครื่อง...</div>
+  </div>
+
+  <div class="panel-box">
+    <h3>คีย์ลัดและท่าทางสัมผัส (ไม่ต้องมองหน้าจอ)</h3>
+    <div class="grid-2">
+      <div><kbd>Space</kbd> เล่น / หยุดชั่วคราว (Play / Pause)</div>
+      <div><kbd>←</kbd> / <kbd>→</kbd> ย้อน / ข้ามทีละเฟรม (44 อักษร)</div>
+      <div><kbd>Shift + ←/→</kbd> ข้ามทีละ 20 เฟรม (หรือปัดซ้าย/ขวาบนมือถือ)</div>
+      <div><kbd>↑</kbd> / <kbd>↓</kbd> เพิ่ม / ลดความเร็วเสียงพูด</div>
+      <div><kbd>Ctrl + O</kbd> เปิดไฟล์ .txt จากเครื่อง</div>
+      <div><kbd>Ctrl + V</kbd> วางข้อความนิยายที่ก๊อปมาแล้วอ่านทันที</div>
+      <div><kbd>H</kbd> อ่านคู่มือปุ่มกดทั้งหมดออกเสียง</div>
+      <div><kbd>R</kbd> อ่านรายงานความคืบหน้า (%) ออกเสียง</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. SAMPLE MULTILINGUAL NOVEL (TH / HI / VI / ZH / EN)
+// ==========================================
+const SAMPLE_TITLE = "Smooth_Indic_Viet_Sample.txt";
+const SAMPLE_TEXT = [
+  "การเดินทางของเสียงไร้พรมแดน (Smooth Phrase Engine v4.1)",
+  "ทดสอบการอ่านประโยคยาวต่อเนื่อง 44 ตัวอักษรแบบไม่สะดุดทีละคำ",
+  "\"नमस्ते दोस्तों, आज हम एक नई कहानी सुनने जा रहे हैं जो बहुत ही रोमांचक है।\"",
+  "\"Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau lắng nghe một câu chuyện tuyệt vời.\"",
+  "\"欢迎来到无尽书库，这里收藏着全世界的声音。\"",
+  "\"Welcome to the smooth streaming engine where every sentence flows naturally.\""
+].join("\n");
+
+// ==========================================
+// 2. ZERO-ASSET SYNTHESIZED AUDIO CUES
+// ==========================================
+const AudioCue = (() => {
+  let ctx = null;
+  function getCtx() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function tone(freq, duration = 0.08, type = 'sine', vol = 0.13) {
+    try {
+      const c = getCtx();
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, c.currentTime);
+      gain.gain.setValueAtTime(vol, c.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start();
+      osc.stop(c.currentTime + duration);
+    } catch (e) {}
+  }
+  return {
+    wake: () => { tone(440, 0.06); setTimeout(() => tone(554, 0.06), 70); setTimeout(() => tone(659, 0.1), 140); },
+    play: () => tone(660, 0.09),
+    pause: () => tone(330, 0.1),
+    next: () => tone(580, 0.045),
+    prev: () => tone(440, 0.045),
+    jump: () => { tone(520, 0.05); setTimeout(() => tone(780, 0.07), 60); },
+    scene: () => { tone(440, 0.12, 'triangle'); setTimeout(() => tone(660, 0.18, 'triangle'), 110); },
+    done: () => { tone(523, 0.1); setTimeout(() => tone(659, 0.1), 110); setTimeout(() => tone(784, 0.25), 220); }
+  };
+})();
+
+// ==========================================
+// 3. SCRIPT FAMILY GROUPER & LANGUAGE DETECTOR (FIXED)
+// ==========================================
+const segmenters = {};
+function getSegmenter(langCode) {
+  if (typeof Intl === 'undefined' || !Intl.Segmenter) return null;
+  if (!segmenters[langCode]) {
+    try {
+      segmenters[langCode] = new Intl.Segmenter(langCode, { granularity: 'word' });
+    } catch (e) {
+      segmenters[langCode] = new Intl.Segmenter('en', { granularity: 'word' });
+    }
+  }
+  return segmenters[langCode];
+}
+
+// Classify each character into a broad script family so phrases stay intact!
+function getCharFamily(ch) {
+  const code = ch.codePointAt(0);
+  if (code >= 0x0E00 && code <= 0x0E7F) return 'THAI';
+  if (code >= 0x0E80 && code <= 0x0EFF) return 'LAO';
+  if (code >= 0x1780 && code <= 0x17FF) return 'KHMER';
+  if (code >= 0x1000 && code <= 0x109F) return 'MYANMAR';
+  // All Indic scripts (Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam)
+  if (code >= 0x0900 && code <= 0x0D7F) return 'INDIC';
+  // CJK + Kana + Hangul
+  if ((code >= 0x4E00 && code <= 0x9FFF) || (code >= 0x3400 && code <= 0x4DBF)) return 'HAN';
+  if (code >= 0x3040 && code <= 0x30FF) return 'KANA';
+  if (code >= 0xAC00 && code <= 0xD7AF) return 'HANGUL';
+  // Cyrillic, Arabic, Hebrew, Greek
+  if (code >= 0x0400 && code <= 0x04FF) return 'CYRILLIC';
+  if (code >= 0x0600 && code <= 0x06FF) return 'ARABIC';
+  if (code >= 0x0590 && code <= 0x05FF) return 'HEBREW';
+  if (code >= 0x0370 && code <= 0x03FF) return 'GREEK';
+  // Extended Latin (covers ASCII A-Z + Latin-1 + Latin Extended-A/B + Vietnamese \u1EA0-\u1EF9)
+  if ((code >= 0x0041 && code <= 0x005A) ||
+      (code >= 0x0061 && code <= 0x007A) ||
+      (code >= 0x00C0 && code <= 0x024F) ||
+      (code >= 0x1E00 && code <= 0x1EFF)) {
+    return 'LATIN';
+  }
+  return 'NEUTRAL'; // Spaces, numbers, punctuation
+}
+
+function detectLanguageForPhrase(text, familyHint, fallbackLatin = 'en-US') {
+  if (familyHint === 'THAI') return 'th-TH';
+  if (familyHint === 'LAO') return 'lo-LA';
+  if (familyHint === 'KHMER') return 'km-KH';
+  if (familyHint === 'MYANMAR') return 'my-MM';
+  if (familyHint === 'KANA') return 'ja-JP';
+  if (familyHint === 'HANGUL') return 'ko-KR';
+  if (familyHint === 'HAN') return 'zh-CN';
+  if (familyHint === 'CYRILLIC') return 'ru-RU';
+  if (familyHint === 'ARABIC') return 'ar-SA';
+  if (familyHint === 'HEBREW') return 'he-IL';
+  if (familyHint === 'GREEK') return 'el-GR';
+
+  if (familyHint === 'INDIC') {
+    // Detect specific Indian script block
+    if (/[\u0980-\u09FF]/.test(text)) return 'bn-IN'; // Bengali
+    if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN'; // Tamil
+    if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN'; // Telugu
+    if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN'; // Kannada
+    if (/[\u0D00-\u0D7F]/.test(text)) return 'ml-IN'; // Malayalam
+    if (/[\u0A80-\u0AFF]/.test(text)) return 'gu-IN'; // Gujarati
+    if (/[\u0A00-\u0A7F]/.test(text)) return 'pa-IN'; // Punjabi
+    return 'hi-IN'; // Hindi (Devanagari default)
+  }
+
+  if (familyHint === 'LATIN') {
+    // Vietnamese unique characters & tone marks
+    if (/[ăâđêôơưĂÂĐÊÔƠƯạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊỌỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸ]/.test(text)) {
+      return 'vi-VN';
+    }
+    if (/[äöüßÄÖÜ]/.test(text)) return 'de-DE';
+    if (/[ñ¿¡]/.test(text)) return 'es-ES';
+    if (/[çœæàâèêëîïôùûüÿÇŒÆ]/.test(text)) return 'fr-FR';
+    if (/[ãõÃÕ]/.test(text)) return 'pt-PT';
+    return fallbackLatin;
+  }
+
+  return fallbackLatin;
+}
+
+// Group consecutive characters of the SAME script family (absorbing spaces & punctuation)
+// so entire sentences stay together instead of breaking word-by-word!
+function splitByScriptRuns(str, fallbackLatin) {
+  const runs = [];
+  let currentText = '';
+  let currentFamily = null;
+
+  for (const ch of str) {
+    const fam = getCharFamily(ch);
+    if (fam === 'NEUTRAL') {
+      currentText += ch;
+      continue;
+    }
+
+    // Merge HAN into KANA if Japanese sentence contains Kanji
+    const effectiveFam = (currentFamily === 'KANA' && fam === 'HAN') ? 'KANA'
+                       : (currentFamily === 'HAN' && fam === 'KANA') ? 'KANA'
+                       : fam;
+
+    if (currentFamily === null) {
+      currentFamily = effectiveFam;
+      currentText += ch;
+    } else if (effectiveFam === currentFamily) {
+      currentText += ch;
+    } else {
+      if (currentText.trim()) {
+        runs.push({
+          text: currentText.trim(),
+          lang: detectLanguageForPhrase(currentText, currentFamily, fallbackLatin)
+        });
+      }
+      currentFamily = effectiveFam;
+      currentText = ch;
+    }
+  }
+
+  if (currentText.trim()) {
+    runs.push({
+      text: currentText.trim(),
+      lang: detectLanguageForPhrase(currentText, currentFamily || 'LATIN', fallbackLatin)
+    });
+  }
+
+  return runs;
+}
+
+function parseNovelText(rawText, preset = 'STANDARD', defaultLangMode = 'AUTO') {
+  const MAX_LEN = 44;
+  const frames = [];
+  const fallbackLatin = defaultLangMode === 'AUTO' ? 'en-US' : defaultLangMode;
+
+  const lines = rawText
+    .replace(/\r\n/g, '\n')
+    .replace(/[“”«»「」『』]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .split('\n');
+
+  let speakerToggle = false;
+
+  for (let rawLine of lines) {
+    let line = rawLine.trim();
+    if (!line) continue;
+
+    if (/^[\*\-\=\~\#\_]{3,}$/.test(line.replace(/\s+/g, ''))) {
+      frames.push({ role: 'SCENE', lang: 'th-TH', text: '--- เปลี่ยนฉาก ---', pauseAfter: 650 });
+      continue;
+    }
+
+    if (preset === 'CHAT') {
+      const chatMatch = line.match(/^([^:：]{1,25})\s*[:：]\s*(.+)$/);
+      if (chatMatch) {
+        const speaker = chatMatch[1].trim();
+        const msg = chatMatch[2].trim();
+        speakerToggle = !speakerToggle;
+        const role = speakerToggle ? 'DIALOGUE_A' : 'DIALOGUE_B';
+        pushChunkedFrames(frames, `${speaker} : ${msg}`, role, MAX_LEN, fallbackLatin);
+        continue;
+      }
+    }
+
+    if (preset === 'SYSTEM' && /^[\[【].+[\]】]$/.test(line)) {
+      pushChunkedFrames(frames, line.slice(1, -1), 'SYSTEM', MAX_LEN, fallbackLatin);
+      continue;
+    }
+
+    if (/^[-–—]\s+/.test(line)) {
+      speakerToggle = !speakerToggle;
+      const role = speakerToggle ? 'DIALOGUE_A' : 'DIALOGUE_B';
+      pushChunkedFrames(frames, line.replace(/^[-–—]\s+/, ''), role, MAX_LEN, fallbackLatin);
+      continue;
+    }
+
+    const tokens = line.split(/("[^"]+"|\([^)]+\)|（[^）]+）|'[^']+')/g).filter(Boolean);
+
+    for (let tok of tokens) {
+      tok = tok.trim();
+      if (!tok) continue;
+
+      let role = 'NARRATOR';
+      let cleanTok = tok;
+
+      if (tok.startsWith('"') && tok.endsWith('"') && tok.length > 2) {
+        cleanTok = tok.slice(1, -1).trim();
+        if (/กระซิบ|แผ่ว|พึมพำ|whisper|低声|小声|murmure/i.test(line)) {
+          role = 'WHISPER';
+        } else if (/ตะโกน|ตวาด|shout|!$|！$/i.test(cleanTok)) {
+          role = 'SHOUT';
+        } else {
+          speakerToggle = !speakerToggle;
+          role = speakerToggle ? 'DIALOGUE_A' : 'DIALOGUE_B';
+        }
+      } else if ((tok.startsWith('(') && tok.endsWith(')')) || (tok.startsWith('（') && tok.endsWith('）')) || (tok.startsWith("'") && tok.endsWith("'"))) {
+        cleanTok = tok.slice(1, -1).trim();
+        role = 'THOUGHT';
+      } else if (preset === 'SYSTEM' && ((tok.startsWith('[') && tok.endsWith(']')) || (tok.startsWith('【') && tok.endsWith('】')))) {
+        cleanTok = tok.slice(1, -1).trim();
+        role = 'SYSTEM';
+      }
+
+      pushChunkedFrames(frames, cleanTok, role, MAX_LEN, fallbackLatin);
+    }
+  }
+
+  return frames;
+}
+
+function pushChunkedFrames(frames, text, role, maxLen, fallbackLatin) {
+  const sanitized = text.replace(/[*#_~]+/g, '').replace(/\s+/g, ' ').trim();
+  if (!sanitized) return;
+
+  const runs = splitByScriptRuns(sanitized, fallbackLatin);
+
+  for (const run of runs) {
+    const seg = getSegmenter(run.lang);
+    const words = seg ? Array.from(seg.segment(run.text)).map(s => s.segment) : run.text.split(/(\s+)/);
+    let buf = '';
+
+    for (const w of words) {
+      if ((buf + w).length > maxLen && buf.trim().length > 0) {
+        frames.push({
+          role,
+          lang: run.lang,
+          text: buf.trim(),
+          pauseAfter: /[\.\。\!\！\?\？\।]$/.test(buf.trim()) ? 240 : 85
+        });
+        buf = w;
+      } else {
+        buf += w;
+      }
+    }
+
+    if (buf.trim()) {
+      frames.push({
+        role,
+        lang: run.lang,
+        text: buf.trim(),
+        pauseAfter: /[\.\。\!\！\?\？\।]$/.test(buf.trim()) ? 280 : 120
+      });
+    }
+  }
+}
+
+// ==========================================
+// 4. DYNAMIC OS VOICE POOL (ALL INSTALLED LANGUAGES)
+// ==========================================
+let voicePool = {};
+let availableVoices = [];
+
+function buildVoicePool() {
+  if (!('speechSynthesis' in window)) {
+    document.getElementById('voice-status').textContent = 'เบราว์เซอร์นี้ไม่รองรับระบบอ่านออกเสียง (กรุณาเปิดใน Chrome หรือ Edge)';
+    return;
+  }
+  availableVoices = window.speechSynthesis.getVoices();
+  voicePool = {};
+
+  availableVoices.forEach(v => {
+    const prefix = v.lang.split('-')[0].toLowerCase();
+    if (!voicePool[prefix] || (!voicePool[prefix].localService && v.localService)) {
+      voicePool[prefix] = v;
+    }
+  });
+
+  const prefixes = Object.keys(voicePool).sort();
+  const elStatus = document.getElementById('voice-status');
+  if (prefixes.length > 0) {
+    const summary = prefixes.map(p => `${p.toUpperCase()} (${voicePool[p].name})`).join(' • ');
+    elStatus.textContent = `ตรวจพบเสียงในเครื่องทั้งหมด ${prefixes.length} ภาษา: ${summary}`;
+  } else {
+    elStatus.textContent = 'กำลังรอโหลดเสียงจากระบบปฏิบัติการ... (กดปุ่มสีเขียว 1 ครั้งเพื่อเริ่ม)';
+  }
+}
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = buildVoicePool;
+  buildVoicePool();
+}
+
+function getBestVoiceForLang(langCode) {
+  const prefix = langCode.split('-')[0].toLowerCase();
+  return voicePool[prefix] || availableVoices.find(v => v.lang.toLowerCase().startsWith(prefix)) || null;
+}
+
+// ==========================================
+// 5. ENGINE STATE & BLIND-FRIENDLY CONTROLS
+// ==========================================
+const VOICE_PROFILES = {
+  NARRATOR:   { pitch: 1.00, rate: 1.00, label: 'ผู้บรรยาย' },
+  DIALOGUE_A: { pitch: 1.12, rate: 1.02, label: 'บทพูด (โทนสูง)' },
+  DIALOGUE_B: { pitch: 0.86, rate: 0.97, label: 'บทพูด (โทนทุ้ม)' },
+  WHISPER:    { pitch: 0.78, rate: 0.82, label: 'เสียงกระซิบ' },
+  SHOUT:      { pitch: 1.18, rate: 1.12, label: 'เสียงตะโกน' },
+  THOUGHT:    { pitch: 0.90, rate: 0.92, label: 'ความคิดในใจ' },
+  SYSTEM:     { pitch: 0.72, rate: 1.08, label: 'เสียงระบบ' },
+  SCENE:      { pitch: 1.00, rate: 1.00, label: 'เปลี่ยนฉาก' }
+};
+
+let currentFileName = SAMPLE_TITLE;
+let currentRawText = SAMPLE_TEXT;
+let frames = [];
+let currentIndex = 0;
+let isPlaying = false;
+let baseRate = 1.0;
+let hasWokenUp = false;
+let uiLang = 'TH';
+
+const elFrameDisplay = document.getElementById('frame-display');
+const elRoleBadge = document.getElementById('role-badge');
+const elLangBadge = document.getElementById('lang-badge');
+const elFrameCounter = document.getElementById('frame-counter');
+const elSpeedDisplay = document.getElementById('speed-display');
+const elProgressBar = document.getElementById('progress-bar');
+const elFileLabel = document.getElementById('file-label');
+const elPresetSelect = document.getElementById('preset-select');
+const elDefaultLangSelect = document.getElementById('default-lang-select');
+
+function saveBookmark() {
+  try {
+    localStorage.setItem(`tb20_v41_bm_${currentFileName}`, JSON.stringify({
+      index: currentIndex,
+      preset: elPresetSelect.value,
+      defaultLang: elDefaultLangSelect.value,
+      rate: baseRate
+    }));
+  } catch (e) {}
+}
+
+function loadBookmark(fileName) {
+  try {
+    const raw = localStorage.getItem(`tb20_v41_bm_${fileName}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function updateUI() {
+  const total = frames.length;
+  const f = frames[currentIndex] || { role: 'NARRATOR', lang: 'th-TH', text: 'พร้อมใช้งาน' };
+  const prof = VOICE_PROFILES[f.role] || VOICE_PROFILES.NARRATOR;
+
+  elRoleBadge.textContent = isPlaying ? prof.label : `${prof.label} (หยุดพัก)`;
+  elLangBadge.textContent = (f.lang || 'th-TH').toUpperCase();
+  elFrameCounter.textContent = `เฟรม ${total ? currentIndex + 1 : 0} / ${total}`;
+  elSpeedDisplay.textContent = `ความเร็ว: ${baseRate.toFixed(1)}x | คั่นหน้าอัตโนมัติ`;
+  elFrameDisplay.textContent = f.text;
+  elProgressBar.style.width = total ? `${((currentIndex + 1) / total) * 100}%` : '0%';
+}
+
+function speakAlert(text, onDone = null) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'th-TH';
+  const thVoice = getBestVoiceForLang('th-TH');
+  if (thVoice) u.voice = thVoice;
+  u.rate = 1.1;
+  if (onDone) u.onend = onDone;
+  window.speechSynthesis.speak(u);
+}
+
+function playCurrentFrame() {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  if (!frames.length) return;
+
+  if (currentIndex >= frames.length) {
+    isPlaying = false;
+    AudioCue.done();
+    elRoleBadge.textContent = 'จบเรื่องแล้ว';
+    speakAlert('อ่านจบเรื่องแล้วครับ กดสเปซบาร์เพื่อเริ่มฟังใหม่');
+    currentIndex = 0;
+    saveBookmark();
+    return;
+  }
+
+  updateUI();
+  saveBookmark();
+
+  const frame = frames[currentIndex];
+  if (frame.role === 'SCENE') {
+    AudioCue.scene();
+    if (isPlaying) {
+      currentIndex++;
+      setTimeout(playCurrentFrame, frame.pauseAfter || 600);
+    }
+    return;
+  }
+
+  const prof = VOICE_PROFILES[frame.role] || VOICE_PROFILES.NARRATOR;
+  const utter = new SpeechSynthesisUtterance(frame.text);
+  utter.lang = frame.lang || 'th-TH';
+
+  const matchedVoice = getBestVoiceForLang(utter.lang);
+  if (matchedVoice) utter.voice = matchedVoice;
+
+  utter.pitch = prof.pitch;
+  utter.rate = Math.min(2.5, Math.max(0.5, prof.rate * baseRate));
+
+  utter.onend = () => {
+    if (isPlaying) {
+      currentIndex++;
+      setTimeout(playCurrentFrame, frame.pauseAfter || 100);
+    }
+  };
+
+  utter.onerror = () => {
+    if (isPlaying) {
+      currentIndex++;
+      setTimeout(playCurrentFrame, 80);
+    }
+  };
+
+  window.speechSynthesis.speak(utter);
+}
+
+function togglePlay() {
+  hasWokenUp = true;
+  if (availableVoices.length === 0) buildVoicePool();
+  isPlaying = !isPlaying;
+  if (isPlaying) {
+    AudioCue.play();
+    playCurrentFrame();
+  } else {
+    AudioCue.pause();
+    window.speechSynthesis.cancel();
+    updateUI();
+  }
+}
+
+function stepFrame(delta) {
+  hasWokenUp = true;
+  if (!frames.length) return;
+  currentIndex = Math.max(0, Math.min(frames.length - 1, currentIndex + delta));
+  Math.abs(delta) > 1 ? AudioCue.jump() : (delta > 0 ? AudioCue.next() : AudioCue.prev());
+  if (isPlaying) playCurrentFrame();
+  else { updateUI(); saveBookmark(); }
+}
+
+function changeSpeed(delta) {
+  hasWokenUp = true;
+  baseRate = Math.round(Math.max(0.6, Math.min(2.2, baseRate + delta)) * 10) / 10;
+  AudioCue.next();
+  updateUI();
+  saveBookmark();
+  if (isPlaying) playCurrentFrame();
+}
+
+function reparseCurrentBook() {
+  const ratio = frames.length ? currentIndex / frames.length : 0;
+  frames = parseNovelText(currentRawText, elPresetSelect.value, elDefaultLangSelect.value);
+  currentIndex = Math.floor(ratio * frames.length);
+  saveBookmark();
+  updateUI();
+  if (isPlaying) playCurrentFrame();
+}
+
+function loadBook(fileName, text, announce = true) {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  isPlaying = false;
+  currentFileName = fileName;
+  currentRawText = text;
+  elFileLabel.textContent = `ไฟล์: ${fileName}`;
+
+  const bm = loadBookmark(fileName);
+  if (bm && bm.preset) elPresetSelect.value = bm.preset;
+  if (bm && bm.defaultLang) elDefaultLangSelect.value = bm.defaultLang;
+  if (bm && bm.rate) baseRate = bm.rate;
+
+  frames = parseNovelText(currentRawText, elPresetSelect.value, elDefaultLangSelect.value);
+  currentIndex = (bm && bm.index < frames.length) ? bm.index : 0;
+  updateUI();
+
+  if (announce) {
+    hasWokenUp = true;
+    AudioCue.jump();
+    const cleanName = fileName.replace(/\.txt$/i, '');
+    const msg = currentIndex > 0
+      ? `เปิดเรื่อง ${cleanName} อ่านต่อจากเฟรมที่ ${currentIndex + 1} กดสเปซบาร์เพื่อเริ่มฟัง`
+      : `เปิดเรื่อง ${cleanName} เริ่มจากต้นเรื่อง กดสเปซบาร์เพื่อเริ่มฟัง`;
+    speakAlert(msg);
+  }
+}
+
+// ==========================================
+// 6. DRAG & DROP + CLIPBOARD + TOUCH
+// ==========================================
+const dropOverlay = document.getElementById('drop-overlay');
+window.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.add('active'); });
+window.addEventListener('dragleave', (e) => { if (e.target === dropOverlay) dropOverlay.classList.remove('active'); });
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropOverlay.classList.remove('active');
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = (ev) => loadBook(file.name, ev.target.result, true);
+    reader.readAsText(file, 'UTF-8');
+  }
+});
+
+async function pasteFromClipboard() {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text && text.trim().length > 0) {
+      loadBook('ข้อความจากคลิปบอร์ด.txt', text, true);
+    } else {
+      speakAlert('ไม่พบข้อความในคลิปบอร์ดครับ');
+    }
+  } catch (e) {
+    speakAlert('กรุณากดปุ่ม Control ค้างไว้แล้วกดตัว V เพื่อวางข้อความนิยายครับ');
+  }
+}
+document.getElementById('btn-paste').addEventListener('click', pasteFromClipboard);
+window.addEventListener('paste', (e) => {
+  const pasted = (e.clipboardData || window.clipboardData).getData('text');
+  if (pasted && pasted.trim()) {
+    e.preventDefault();
+    loadBook('ข้อความที่วางใหม่.txt', pasted, true);
+  }
+});
+
+let touchStartX = 0;
+const swipeZone = document.getElementById('swipe-zone');
+swipeZone.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+swipeZone.addEventListener('touchend', (e) => {
+  const dx = e.changedTouches[0].screenX - touchStartX;
+  if (Math.abs(dx) > 50) {
+    stepFrame(dx < 0 ? 1 : -1);
+  } else {
+    togglePlay();
+  }
+});
+
+// ==========================================
+// 7. BUTTONS & HOTKEYS
+// ==========================================
+document.getElementById('btn-play').addEventListener('click', togglePlay);
+document.getElementById('btn-open').addEventListener('click', () => document.getElementById('file-input').click());
+document.getElementById('btn-prev').addEventListener('click', () => stepFrame(-1));
+document.getElementById('btn-next').addEventListener('click', () => stepFrame(1));
+document.getElementById('btn-lang').addEventListener('click', () => {
+  uiLang = uiLang === 'TH' ? 'EN' : 'TH';
+  document.getElementById('txt-play').textContent = uiLang === 'TH' ? '▶ เล่น / หยุด (กด Spacebar)' : '▶ Play / Pause (Spacebar)';
+  document.getElementById('txt-open').textContent = uiLang === 'TH' ? '📂 เปิดไฟล์นิยาย (.txt)' : '📂 Open Novel File (.txt)';
+  AudioCue.jump();
+  speakAlert(uiLang === 'TH' ? 'เปลี่ยนเมนูเป็นภาษาไทย' : 'Switched menu to English');
+});
+
+elPresetSelect.addEventListener('change', reparseCurrentBook);
+elDefaultLangSelect.addEventListener('change', reparseCurrentBook);
+
+document.getElementById('file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => loadBook(file.name, ev.target.result, true);
+  reader.readAsText(file, 'UTF-8');
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key.toLowerCase() === 'o') {
+    e.preventDefault();
+    hasWokenUp = true;
+    document.getElementById('file-input').click();
+    return;
+  }
+
+  if (!hasWokenUp && !['Space', 'ArrowRight', 'ArrowLeft'].includes(e.code)) {
+    hasWokenUp = true;
+    AudioCue.wake();
+    speakAlert('เครื่องอ่านนิยายพร้อมใช้งานครับ กดสเปซบาร์เพื่อเริ่มฟัง กดคอนโทรลโอเพื่อเลือกไฟล์นิยาย หรือกดตัว H เพื่อฟังคู่มือปุ่มกด');
+    return;
+  }
+
+  switch (e.code) {
+    case 'Space':
+      e.preventDefault();
+      togglePlay();
+      break;
+    case 'ArrowRight':
+      e.preventDefault();
+      stepFrame(e.shiftKey ? 20 : 1);
+      break;
+    case 'ArrowLeft':
+      e.preventDefault();
+      stepFrame(e.shiftKey ? -20 : -1);
+      break;
+    case 'ArrowUp':
+      e.preventDefault();
+      changeSpeed(0.1);
+      break;
+    case 'ArrowDown':
+      e.preventDefault();
+      changeSpeed(-0.1);
+      break;
+    case 'Home':
+      e.preventDefault();
+      currentIndex = 0;
+      AudioCue.jump();
+      isPlaying ? playCurrentFrame() : updateUI();
+      break;
+    case 'KeyH':
+      e.preventDefault();
+      isPlaying = false;
+      window.speechSynthesis.cancel();
+      speakAlert('คู่มือปุ่มกด: สเปซบาร์คือเล่นหรือหยุด ลูกศรซ้ายขวาคือย้อนหรือข้าม ลูกศรขึ้นลงคือปรับความเร็ว คอนโทรลโอคือเปิดไฟล์นิยาย และคอนโทรลวีคือวางข้อความที่ก๊อปมาครับ');
+      break;
+    case 'KeyR':
+      e.preventDefault();
+      isPlaying = false;
+      window.speechSynthesis.cancel();
+      const pct = frames.length ? Math.round(((currentIndex + 1) / frames.length) * 100) : 0;
+      speakAlert(`เรื่อง ${currentFileName.replace(/\.txt$/i, '')} อ่านถึงเฟรมที่ ${currentIndex + 1} จาก ${frames.length} คิดเป็น ${pct} เปอร์เซ็นต์`);
+      break;
+  }
+});
+
+// Boot
+loadBook(SAMPLE_TITLE, SAMPLE_TEXT, false);
+</script>
+</body>
+</html>

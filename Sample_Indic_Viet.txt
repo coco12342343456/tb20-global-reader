@@ -1,0 +1,6 @@
+การเดินทางของเสียงไร้พรมแดน (Smooth Phrase Engine v4.1)
+ทดสอบการอ่านประโยคยาวต่อเนื่อง 44 ตัวอักษรแบบไม่สะดุดทีละคำ
+"नमस्ते दोस्तों, आज हम एक नई कहानी सुनने जा रहे हैं जो बहुत ही रोमांचक है।"
+"Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau lắng nghe một câu chuyện tuyệt vời."
+"欢迎来到无尽书库，这里收藏着全世界的声音。"
+"Welcome to the smooth streaming engine where every sentence flows naturally."
